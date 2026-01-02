@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Heart Failure Risk Predictor (Privacy-Preserved)</title>
+  <style>
+    body { font-family: Arial; max-width: 860px; margin: 30px auto; padding: 0 12px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    label { font-weight: 600; display: block; margin-bottom: 6px; }
+    input, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; }
+    .row { margin-bottom: 8px; }
+    .btns { display: flex; gap: 10px; margin-top: 12px; }
+    button { padding: 10px 16px; border: none; border-radius: 8px; cursor: pointer; }
+    .predict { background: #1f6feb; color: white; }
+    .clear { background: #e5e7eb; }
+    .box { padding: 14px; border: 1px solid #ddd; border-radius: 10px; margin-top: 18px; background: #fafafa; }
+    .note { color: #555; margin-top: 6px; }
+    .small { font-size: 12px; color: #666; }
+  </style>
+</head>
+<body>
+  <h2>Heart Failure Risk Predictor — Privacy Preserved</h2>
+  <p class="note">This demo does not store patient inputs. It runs locally and uses de-identified features.</p>
+  <div class="box">
+  <h3>Live Risk Visualization</h3>
+  <p class="small">Move the threshold pointer to see classification change instantly.</p>
+
+  <label style="font-weight:600;">
+  Decision Threshold (classification cutoff): <span id="thrLabel">50</span>%
+  </label>
+
+  <input id="threshold" type="range" min="1" max="99" value="50" style="width:100%; margin:10px 0;" />
+
+  <canvas id="riskChart" height="90"></canvas>
+  <p class="small" style="margin:8px 0 0 0;">
+  <b>Blue</b> = model predicted risk probability • <b>Red</b> = decision threshold you choose.
+  </p>
+
+<div style="margin-top:10px;">
+  <b>Live Classification (based on threshold):</b> <span id="livePred">—</span> |
+  <b>Predicted Risk Probability:</b> <span id="liveProb">—</span>%
+</div>
+
+
+
+  <form method="POST">
+    <div class="grid">
+
+      <!-- Dropdowns (0/1) -->
+      <div class="row">
+        <label>anaemia (0/1)</label>
+        <select name="anaemia" required>
+          <option value="" disabled {% if values.anaemia=="" %}selected{% endif %}>Select</option>
+          <option value="0" {% if values.anaemia=="0" %}selected{% endif %}>0 - No</option>
+          <option value="1" {% if values.anaemia=="1" %}selected{% endif %}>1 - Yes</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label>diabetes (0/1)</label>
+        <select name="diabetes" required>
+          <option value="" disabled {% if values.diabetes=="" %}selected{% endif %}>Select</option>
+          <option value="0" {% if values.diabetes=="0" %}selected{% endif %}>0 - No</option>
+          <option value="1" {% if values.diabetes=="1" %}selected{% endif %}>1 - Yes</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label>high_blood_pressure (0/1)</label>
+        <select name="high_blood_pressure" required>
+          <option value="" disabled {% if values.high_blood_pressure=="" %}selected{% endif %}>Select</option>
+          <option value="0" {% if values.high_blood_pressure=="0" %}selected{% endif %}>0 - No</option>
+          <option value="1" {% if values.high_blood_pressure=="1" %}selected{% endif %}>1 - Yes</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label>smoking (0/1)</label>
+        <select name="smoking" required>
+          <option value="" disabled {% if values.smoking=="" %}selected{% endif %}>Select</option>
+          <option value="0" {% if values.smoking=="0" %}selected{% endif %}>0 - No</option>
+          <option value="1" {% if values.smoking=="1" %}selected{% endif %}>1 - Yes</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label>sex</label>
+        <select name="sex" required>
+          <option value="" disabled {% if values.sex=="" %}selected{% endif %}>Select</option>
+          <option value="0" {% if values.sex=="0" %}selected{% endif %}>Female</option>
+          <option value="1" {% if values.sex=="1" %}selected{% endif %}>Male</option>
+        </select>
+        <div class="small">Dataset encoding (not a medical recommendation)</div>
+      </div>
+
+      <!-- Numeric inputs -->
+      <div class="row">
+        <label>ejection_fraction (%)</label>
+        <input type="number" name="ejection_fraction" required min="10" max="80"
+               placeholder="Typical 20–70"
+               value="{{ values.ejection_fraction }}">
+      </div>
+
+      <div class="row">
+        <label>serum_creatinine</label>
+        <input type="number" step="0.1" name="serum_creatinine" required min="0.1" max="10"
+               placeholder="Typical 0.5–3.5"
+               value="{{ values.serum_creatinine }}">
+      </div>
+
+      <div class="row">
+        <label>serum_sodium</label>
+        <input type="number" step="0.1" name="serum_sodium" required min="100" max="160"
+               placeholder="Typical 125–145"
+               value="{{ values.serum_sodium }}">
+      </div>
+
+      <div class="row">
+        <label>platelets</label>
+        <input type="number" name="platelets" required min="10000" max="1000000"
+               placeholder="e.g., 250000"
+               value="{{ values.platelets }}">
+      </div>
+
+      <div class="row">
+        <label>creatinine_phosphokinase</label>
+        <input type="number" name="creatinine_phosphokinase" required min="10" max="10000"
+               placeholder="e.g., 250"
+               value="{{ values.creatinine_phosphokinase }}">
+      </div>
+
+      <div class="row">
+        <label>time (follow-up days)</label>
+        <input type="number" name="time" required min="1" max="400"
+               placeholder="e.g., 120"
+               value="{{ values.time }}">
+      </div>
+
+      <div class="row">
+        <label>age_bucket (5-year buckets)</label>
+        <input type="number" name="age_bucket" required min="0" max="100" step="5"
+               placeholder="e.g., 45, 50, 55"
+               value="{{ values.age_bucket }}">
+      </div>
+
+    </div>
+
+    <div class="btns">
+      <button class="predict" type="submit" name="action" value="predict">Predict</button>
+      <button class="clear" type="submit" name="action" value="clear">Clear</button>
+    </div>
+  </form>
+
+  {% if result %}
+    <div class="box">
+      <h3>Result: {{ result.prediction }}</h3>
+      <p>Risk Probability: <b>{{ result.probability }}%</b></p>
+      <p class="small">Note: This is a demo model for educational purposes and is not medical advice.</p>
+    </div>
+  {% endif %}
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+  const thresholdSlider = document.getElementById("threshold");
+  const thrLabel = document.getElementById("thrLabel");
+  const livePred = document.getElementById("livePred");
+  const liveProb = document.getElementById("liveProb");
+
+  // Create chart (0–100 line) with two points: probability + threshold pointer
+  const ctx = document.getElementById("riskChart").getContext("2d");
+
+  const chart = new Chart(ctx, {
+    type: "scatter",
+    data: {
+      datasets: [
+        {
+          label: "Risk Probability (%)",
+          data: [{x: 0, y: 0}],
+          pointRadius: 7,
+        },
+        {
+          label: "Threshold Pointer (%)",
+          data: [{x: 50, y: 0}],
+          pointRadius: 7,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: true } },
+      scales: {
+        x: { min: 0, max: 100, title: { display: true, text: "Percent" } },
+        y: { min: -1, max: 1, display: false }
+      }
+    }
+  });
+
+  function getFormValues() {
+    const form = document.querySelector("form");
+    const formData = new FormData(form);
+    const features = {};
+    for (const [k, v] of formData.entries()) {
+      if (k === "action") continue;
+      features[k] = v;
+    }
+    return features;
+  }
+
+  async function updateLivePrediction() {
+    // Update label
+    thrLabel.textContent = thresholdSlider.value;
+
+    const features = getFormValues();
+
+    // If any field empty, don't call API yet
+    for (const key in features) {
+      if (features[key] === "") return;
+    }
+
+    const threshold = Number(thresholdSlider.value) / 100;
+
+    const res = await fetch("/api/predict", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ threshold, features })
+    });
+
+    const data = await res.json();
+    if (data.error) return;
+
+    livePred.textContent = data.prediction;
+    liveProb.textContent = data.probability;
+
+    // Update chart points
+    chart.data.datasets[0].data = [{x: data.probability, y: 0}]; // probability point
+    chart.data.datasets[1].data = [{x: data.threshold, y: 0}];   // threshold pointer
+    chart.update();
+  }
+
+  // Live updates when slider moves
+  thresholdSlider.addEventListener("input", updateLivePrediction);
+
+  // Live updates when any form field changes
+  document.querySelectorAll("input, select").forEach(el => {
+    el.addEventListener("input", updateLivePrediction);
+    el.addEventListener("change", updateLivePrediction);
+  });
+
+  // Run once on load (in case values already filled)
+  updateLivePrediction();
+</script>
+
+</body>
+</html>

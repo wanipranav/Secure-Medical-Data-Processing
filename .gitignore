@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual env
+venv/
+.env/
+
+# Artifacts (optional – comment if you want to keep them)
+artifacts/encryption.key
+artifacts/*.enc
+
+# OS
+.DS_Store
+Thumbs.db
